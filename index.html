@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Abu Delivery - கஸ்டமர்</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1f2937; padding-bottom: 90px; }
+    header { background: #ea580c; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; color: #111827; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 4px; font-weight: 600; color: #374151; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; margin-bottom: 10px; font-size: 0.95rem; }
+    button { background: #ea580c; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.95rem; }
+    button.secondary { background: #4b5563; }
+    button.small { padding: 6px 12px; font-size: 0.85rem; }
+    .menu-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f3f4f6; padding: 10px 0; }
+    .menu-item:last-child { border-bottom: none; }
+    .price { color: #ea580c; font-weight: 700; }
+    .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #111827; color: white; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { background: #fed7aa; color: #9a3412; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .hidden { display: none; }
+    .qty-ctrl { display: flex; align-items: center; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍽️ Abu Delivery</h1>
+    <button class="small secondary" onclick="toggleProfile()">👤 ப்ரொபைல்</button>
+  </header>
+
+  <div class="container">
+    <!-- Profile / Registration Card -->
+    <div id="profileCard" class="card">
+      <h2>உங்கள் விவரம் (ரெஜிஸ்ட்ரேஷன்)</h2>
+      <label>பெயர்</label>
+      <input id="custName" type="text" placeholder="உங்கள் பெயர்">
+      <label>போன் நம்பர்</label>
+      <input id="custPhone" type="tel" placeholder="9876543210">
+      <label>டெலிவரி அட்ரஸ்</label>
+      <textarea id="custAddress" rows="2" placeholder="வீட்டு எண், தெரு, ஏரியா"></textarea>
+      <button onclick="saveProfile()" style="width:100%;">சேமி & ஆர்டர் தொடங்கு</button>
+    </div>
+
+    <!-- Active Order Status -->
+    <div id="orderStatusCard" class="card hidden">
+      <h2>📦 உங்கள் தற்போதைய ஆர்டர்</h2>
+      <div id="orderStatusText"></div>
+    </div>
+
+    <!-- Menu List -->
+    <div class="card">
+      <h2>உணவு பட்டியல் (Menu)</h2>
+      <div id="menuList"></div>
+    </div>
+  </div>
+
+  <div id="cartBar" class="cart-bar hidden">
+    <div>
+      <strong id="cartCount">0</strong> பொருட்கள் | <strong id="cartTotal">₹0</strong>
+    </div>
+    <button onclick="placeOrder()">ஆர்டர் செய் →</button>
+  </div>
+
+  <script>
+    const defaultMenu = [
+      { id: 1, name: "பரோட்டா (2 pcs) & குருமா", price: 60 },
+      { id: 2, name: "சிக்கன் பிரியாணி", price: 150 },
+      { id: 3, name: "மட்டன் பிரியாணி", price: 240 },
+      { id: 4, name: "சிக்கன் 65", price: 120 },
+      { id: 5, name: "கொத்து பரோட்டா", price: 130 }
+    ];
+
+    let cart = {};
+    let profile = JSON.parse(localStorage.getItem("abu_customer") || "null");
+
+    function getMenu() {
+      return JSON.parse(localStorage.getItem("abu_menu") || JSON.stringify(defaultMenu));
+    }
+
+    function loadProfileUI() {
+      if (profile) {
+        document.getElementById("custName").value = profile.name || "";
+        document.getElementById("custPhone").value = profile.phone || "";
+        document.getElementById("custAddress").value = profile.address || "";
+        document.getElementById("profileCard").classList.add("hidden");
+      } else {
+        document.getElementById("profileCard").classList.remove("hidden");
+      }
+    }
+
+    function toggleProfile() {
+      document.getElementById("profileCard").classList.toggle("hidden");
+    }
+
+    function saveProfile() {
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+      if (!name || !phone || !address) {
+        alert("பெயர், போன் நம்பர், அட்ரஸ் மூன்றையும் நிரப்பவும்!");
+        return;
+      }
+      profile = { name, phone, address };
+      localStorage.setItem("abu_customer", JSON.stringify(profile));
+      document.getElementById("profileCard").classList.add("hidden");
+      alert("ப்ரொபைல் சேமிக்கப்பட்டது!");
+    }
+
+    function renderMenu() {
+      const menu = getMenu();
+      const list = document.getElementById("menuList");
+      list.innerHTML = menu.map(item => {
+        const qty = cart[item.id] || 0;
+        return `
+          <div class="menu-item">
+            <div>
+              <div style="font-weight:600;">${item.name}</div>
+              <div class="price">₹${item.price}</div>
+            </div>
+            <div class="qty-ctrl">
+              ${qty > 0 ? `<button class="small secondary" onclick="updateCart(${item.id}, -1)">-</button><span>${qty}</span>` : ""}
+              <button class="small" onclick="updateCart(${item.id}, 1)">+ சேர்</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      updateCartBar();
+    }
+
+    function updateCart(id, delta) {
+      cart[id] = (cart[id] || 0) + delta;
+      if (cart[id] <= 0) delete cart[id];
+      renderMenu();
+    }
+
+    function updateCartBar() {
+      const menu = getMenu();
+      let count = 0, total = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = menu.find(m => m.id == id);
+        if (item) {
+          count += qty;
+          total += item.price * qty;
+        }
+      }
+      const bar = document.getElementById("cartBar");
+      if (count > 0) {
+        bar.classList.remove("hidden");
+        document.getElementById("cartCount").textContent = count;
+        document.getElementById("cartTotal").textContent = "₹" + total;
+      } else {
+        bar.classList.add("hidden");
+      }
+    }
+
+    function placeOrder() {
+      if (!profile) {
+        document.getElementById("profileCard").classList.remove("hidden");
+        alert("முதலில் உங்கள் பெயர், போன் நம்பர், அட்ரஸைச் சேமிக்கவும்!");
+        return;
+      }
+      const menu = getMenu();
+      const items = [];
+      let total = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = menu.find(m => m.id == id);
+        if (item) {
+          items.push({ name: item.name, qty, price: item.price });
+          total += item.price * qty;
+        }
+      }
+      if (items.length === 0) return;
+
+      const order = {
+        id: "ORD-" + Date.now().toString().slice(-5),
+        customer: profile,
+        items,
+        total,
+        status: "புதிய ஆர்டர் (Pending)",
+        riderName: "",
+        createdAt: new Date().toLocaleTimeString()
+      };
+
+      const orders = JSON.parse(localStorage.getItem("abu_orders") || "[]");
+      orders.unshift(order);
+      localStorage.setItem("abu_orders", JSON.stringify(orders));
+      localStorage.setItem("abu_last_order_id", order.id);
+
+      cart = {};
+      renderMenu();
+      renderOrderStatus();
+      alert("உங்கள் ஆர்டர் வெற்றிகரமாகப் பதிவு செய்யப்பட்டது! (" + order.id + ")");
+    }
+
+    function renderOrderStatus() {
+      const lastId = localStorage.getItem("abu_last_order_id");
+      if (!lastId) return;
+      const orders = JSON.parse(localStorage.getItem("abu_orders") || "[]");
+      const order = orders.find(o => o.id === lastId);
+      if (!order) return;
+      document.getElementById("orderStatusCard").classList.remove("hidden");
+      document.getElementById("orderStatusText").innerHTML = `
+        <div><strong>${order.id}</strong> — ₹${order.total}</div>
+        <div style="margin:6px 0;"><span class="badge">${order.status}</span></div>
+        ${order.riderName ? `<div style="font-size:0.9rem;">🛵 ரைடர்: ${order.riderName}</div>` : ""}
+      `;
+    }
+
+    loadProfileUI();
+    renderMenu();
+    renderOrderStatus();
+    setInterval(renderOrderStatus, 3000);
+  </script>
+</body>
+</html>

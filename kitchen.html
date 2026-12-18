@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Abu Delivery - கிச்சன்</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1f2937; }
+    header { background: #0f766e; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .container { max-width: 650px; margin: 0 auto; padding: 14px; }
+    .card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 4px; font-weight: 600; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; margin-bottom: 10px; font-size: 0.95rem; }
+    button { background: #0f766e; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    button.orange { background: #ea580c; }
+    button.green { background: #16a34a; }
+    button.secondary { background: #4b5563; }
+    .avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid #0f766e; }
+    .badge { padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #ccfbf1; color: #115e59; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.blocked { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+    .order-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>👨‍🍳 கிச்சன் பேனல்</h1>
+    <button class="secondary" style="padding:6px 10px;font-size:0.8rem;" onclick="toggleProfile()">ப்ரொபைல்</button>
+  </header>
+
+  <div class="container">
+    <!-- Registration / Profile -->
+    <div id="profileCard" class="card">
+      <h2>கிச்சன் ரெஜிஸ்ட்ரேஷன் / ப்ரொபைல்</h2>
+      <div style="text-align:center;margin-bottom:10px;">
+        <img id="photoPreview" class="avatar" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72'><rect width='72' height='72' fill='%23e5e7eb'/><text x='36' y='42' font-size='28' text-anchor='middle'>👨‍🍳</text></svg>" alt="Photo">
+      </div>
+      <label>ப்ரொபைல் போட்டோ</label>
+      <input type="file" accept="image/*" onchange="handlePhoto(event)">
+      <label>கிச்சன் / சமையல்காரர் பெயர்</label>
+      <input id="kName" type="text" placeholder="உதா: ரஹீம் கிச்சன்">
+      <label>போன் நம்பர்</label>
+      <input id="kPhone" type="tel" placeholder="9876543210">
+      <label>அட்ரஸ்</label>
+      <textarea id="kAddress" rows="2" placeholder="கடை முகவரி"></textarea>
+      <button onclick="saveKitchenProfile()" style="width:100%;">ரெஜிஸ்டர் / சேமி</button>
+    </div>
+
+    <!-- Approval Banner -->
+    <div id="statusBanner" class="card hidden"></div>
+
+    <!-- Orders Section -->
+    <div id="ordersCard" class="card hidden">
+      <h2>🔥 வந்திருக்கும் ஆர்டர்கள்</h2>
+      <div id="ordersList"></div>
+    </div>
+  </div>
+
+  <script>
+    let photoBase64 = "";
+    let myProfile = JSON.parse(localStorage.getItem("abu_kitchen_profile") || "null");
+
+    function handlePhoto(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          const max = 200;
+          const scale = Math.min(max / img.width, max / img.height, 1);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          photoBase64 = canvas.toDataURL("image/jpeg", 0.7);
+          document.getElementById("photoPreview").src = photoBase64;
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function toggleProfile() {
+      document.getElementById("profileCard").classList.toggle("hidden");
+    }
+
+    function saveKitchenProfile() {
+      const name = document.getElementById("kName").value.trim();
+      const phone = document.getElementById("kPhone").value.trim();
+      const address = document.getElementById("kAddress").value.trim();
+      if (!name || !phone || !address) {
+        alert("பெயர், போன் நம்பர், அட்ரஸ் மூன்றையும் நிரப்பவும்!");
+        return;
+      }
+      const list = JSON.parse(localStorage.getItem("abu_kitchens") || "[]");
+      let existing = list.find(k => k.phone === phone);
+      if (existing) {
+        existing.name = name;
+        existing.address = address;
+        if (photoBase64) existing.photo = photoBase64;
+        myProfile = existing;
+      } else {
+        myProfile = {
+          id: "K-" + Date.now().toString().slice(-4),
+          name, phone, address,
+          photo: photoBase64,
+          status: "pending"
+        };
+        list.push(myProfile);
+      }
+      localStorage.setItem("abu_kitchens", JSON.stringify(list));
+      localStorage.setItem("abu_kitchen_profile", JSON.stringify(myProfile));
+      document.getElementById("profileCard").classList.add("hidden");
+      syncStatus();
+    }
+
+    function syncStatus() {
+      if (!myProfile) {
+        document.getElementById("profileCard").classList.remove("hidden");
+        return;
+      }
+      const list = JSON.parse(localStorage.getItem("abu_kitchens") || "[]");
+      const fresh = list.find(k => k.phone === myProfile.phone) || myProfile;
+      myProfile = fresh;
+      localStorage.setItem("abu_kitchen_profile", JSON.stringify(fresh));
+
+      document.getElementById("kName").value = fresh.name || "";
+      document.getElementById("kPhone").value = fresh.phone || "";
+      document.getElementById("kAddress").value = fresh.address || "";
+      if (fresh.photo) document.getElementById("photoPreview").src = fresh.photo;
+
+      const banner = document.getElementById("statusBanner");
+      banner.classList.remove("hidden");
+      if (fresh.status === "approved") {
+        banner.innerHTML = `<span class="badge">✅ Approved</span> — <strong>${fresh.name}</strong> (ஆர்டர்கள் பார்க்கலாம்)`;
+        document.getElementById("ordersCard").classList.remove("hidden");
+        renderOrders();
+      } else if (fresh.status === "blocked") {
+        banner.innerHTML = `<span class="badge blocked">⛔ Blocked</span> — அட்மின் உங்கள் கணக்கை நிறுத்தியுள்ளார்.`;
+        document.getElementById("ordersCard").classList.add("hidden");
+      } else {
+        banner.innerHTML = `<span class="badge pending">⏳ Pending Approval</span> — அட்மின் ஒப்புதல் (Approve) கொடுத்ததும் ஆர்டர்கள் தெரியும்.`;
+        document.getElementById("ordersCard").classList.add("hidden");
+      }
+    }
+
+    function renderOrders() {
+      const orders = JSON.parse(localStorage.getItem("abu_orders") || "[]");
+      const el = document.getElementById("ordersList");
+      if (orders.length === 0) {
+        el.innerHTML = `<p style="color:#6b7280;">இன்னும் ஆர்டர்கள் வரவில்லை.</p>`;
+        return;
+      }
+      el.innerHTML = orders.map(o => `
+        <div class="order-item">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${o.id} (₹${o.total})</strong>
+            <span class="badge">${o.status}</span>
+          </div>
+          <div style="font-size:0.9rem;margin:6px 0;">
+            ${o.items.map(i => `${i.name} × ${i.qty}`).join(", ")}
+          </div>
+          <div style="font-size:0.85rem;color:#4b5563;margin-bottom:8px;">
+            👤 ${o.customer.name} (${o.customer.phone})
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="orange" onclick="updateOrderStatus('${o.id}', 'சமைக்கப்படுகிறது (Preparing)')">🍳 தயாராகிறது</button>
+            <button class="green" onclick="updateOrderStatus('${o.id}', 'ரெடி (Ready for Pickup)')">✅ ரெடி</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateOrderStatus(id, status) {
+      const orders = JSON.parse(localStorage.getItem("abu_orders") || "[]");
+      const o = orders.find(x => x.id === id);
+      if (o) {
+        o.status = status;
+        localStorage.setItem("abu_orders", JSON.stringify(orders));
+        renderOrders();
+      }
+    }
+
+    if (myProfile) document.getElementById("profileCard").classList.add("hidden");
+    syncStatus();
+    setInterval(syncStatus, 3000);
+  </script>
+</body>
+</html>

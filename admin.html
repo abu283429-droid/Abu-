@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Abu Delivery - அட்மின்</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1f2937; }
+    header { background: #111827; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .container { max-width: 750px; margin: 0 auto; padding: 14px; }
+    .card { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    input { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem; }
+    button { background: #111827; color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+    button.green { background: #16a34a; }
+    button.red { background: #dc2626; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #f3f4f6; padding: 10px 0; flex-wrap: wrap; }
+    .row:last-child { border-bottom: none; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #e5e7eb; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: #e5e7eb; }
+    .badge.approved { background: #dcfce7; color: #166534; }
+    .badge.pending { background: #fef3c7; color: #92400e; }
+    .badge.blocked { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔐 Abu Delivery - அட்மின்</h1>
+    <button onclick="renderAll()">🔄 Refresh</button>
+  </header>
+
+  <div class="container">
+    <!-- Optional Simple 4-digit PIN Gate -->
+    <div id="pinCard" class="card" style="text-align:center;">
+      <h2>அட்மின் PIN</h2>
+      <p style="font-size:0.85rem;color:#6b7280;">(டிஃபால்ட் PIN: <strong>1234</strong> — கோடில் மாற்றிக்கொள்ளலாம்)</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN போடவும்" style="text-align:center;width:160px;">
+      <br><br>
+      <button onclick="unlockAdmin()">திற</button>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <!-- Riders -->
+      <div class="card">
+        <h2>🛵 ரைடர்கள் (Approve / Block / Online நிலை)</h2>
+        <div id="ridersList"></div>
+      </div>
+
+      <!-- Kitchens -->
+      <div class="card">
+        <h2>👨‍🍳 கிச்சன்கள் (Approve / Block)</h2>
+        <div id="kitchensList"></div>
+      </div>
+
+      <!-- Orders -->
+      <div class="card">
+        <h2>📦 அனைத்து ஆர்டர்கள்</h2>
+        <div id="ordersList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PIN = "1234"; // இங்கே உங்கள் சொந்த PIN-ஐ மாற்றலாம்
+
+    function unlockAdmin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === ADMIN_PIN) {
+        sessionStorage.setItem("abu_admin_unlocked", "1");
+        document.getElementById("pinCard").classList.add("hidden");
+        document.getElementById("adminPanel").classList.remove("hidden");
+        renderAll();
+      } else {
+        alert("தவறான PIN!");
+      }
+    }
+
+    function setPersonStatus(key, phone, status) {
+      const list = JSON.parse(localStorage.getItem(key) || "[]");
+      const p = list.find(x => x.phone === phone);
+      if (p) {
+        p.status = status;
+        localStorage.setItem(key, JSON.stringify(list));
+        renderAll();
+      }
+    }
+
+    function renderAll() {
+      // Riders
+      const riders = JSON.parse(localStorage.getItem("abu_riders") || "[]");
+      document.getElementById("ridersList").innerHTML = riders.length === 0 ? "<p style='color:#6b7280;'>இன்னும் ரைடர் ரெஜிஸ்டர் செய்யவில்லை.</p>" :
+        riders.map(r => `
+          <div class="row">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${r.photo ? `<img class="avatar" src="${r.photo}">` : `<div class="avatar" style="display:flex;align-items:center;justify-content:center;">🛵</div>`}
+              <div>
+                <strong>${r.name}</strong> (${r.phone})<br>
+                <span class="badge ${r.status}">${r.status}</span>
+                <span style="font-size:0.8rem;margin-left:6px;">${r.online ? "🟢 Online" : "🔴 Offline"}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="green" onclick="setPersonStatus('abu_riders','${r.phone}','approved')">Approve</button>
+              <button class="red" onclick="setPersonStatus('abu_riders','${r.phone}','blocked')">Block</button>
+            </div>
+          </div>
+        `).join("");
+
+      // Kitchens
+      const kitchens = JSON.parse(localStorage.getItem("abu_kitchens") || "[]");
+      document.getElementById("kitchensList").innerHTML = kitchens.length === 0 ? "<p style='color:#6b7280;'>இன்னும் கிச்சன் ரெஜிஸ்டர் செய்யவில்லை.</p>" :
+        kitchens.map(k => `
+          <div class="row">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${k.photo ? `<img class="avatar" src="${k.photo}">` : `<div class="avatar" style="display:flex;align-items:center;justify-content:center;">👨‍🍳</div>`}
+              <div>
+                <strong>${k.name}</strong> (${k.phone})<br>
+                <span class="badge ${k.status}">${k.status}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="green" onclick="setPersonStatus('abu_kitchens','${k.phone}','approved')">Approve</button>
+              <button class="red" onclick="setPersonStatus('abu_kitchens','${k.phone}','blocked')">Block</button>
+            </div>
+          </div>
+        `).join("");
+
+      // Orders
+      const orders = JSON.parse(localStorage.getItem("abu_orders") || "[]");
+      document.getElementById("ordersList").innerHTML = orders.length === 0 ? "<p style='color:#6b7280;'>இன்னும் ஆர்டர்கள் இல்லை.</p>" :
+        orders.map(o => `
+          <div class="row">
+            <div>
+              <strong>${o.id}</strong> — ₹${o.total} (${o.status})<br>
+              <span style="font-size:0.85rem;color:#4b5563;">${o.customer.name} (${o.customer.phone}) | ${o.customer.address}</span>
+            </div>
+          </div>
+        `).join("");
+    }
+
+    if (sessionStorage.getItem("abu_admin_unlocked") === "1") {
+      document.getElementById("pinCard").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+      renderAll();
+    }
+    setInterval(() => {
+      if (sessionStorage.getItem("abu_admin_unlocked") === "1") renderAll();
+    }, 3000);
+  </script>
+</body>
+</html>
